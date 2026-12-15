@@ -1,0 +1,9 @@
+[server]
+maxUploadSize = 20          # MB, enough for a phone photo
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = false    # never show internal details to the public
+toolbarMode = "minimal"

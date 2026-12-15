@@ -1,0 +1,7 @@
+streamlit>=1.40
+opencv-python-headless>=4.10,<5   # 4.x ships the face-detector files this app uses
+numpy>=1.26
+pillow>=10
+google-genai>=3.9      # Nano Banana image models
+openai>=3.60           # GPT Image models (optional)
+requests>=2.31           # WhatsApp Cloud API
