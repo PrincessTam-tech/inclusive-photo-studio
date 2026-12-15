@@ -279,6 +279,62 @@ def composite(img: np.ndarray, alpha: np.ndarray, background: np.ndarray) -> np.
     return (img.astype(np.float32) * a + background.astype(np.float32) * (1 - a)).astype(np.uint8)
 
 
+def _box(x: np.ndarray, r: int) -> np.ndarray:
+    return cv2.boxFilter(x, -1, (2 * r + 1, 2 * r + 1), borderType=cv2.BORDER_REFLECT)
+
+
+def refine_alpha(img: np.ndarray, alpha: np.ndarray, face: Face) -> np.ndarray:
+    """Edge-aware matte refinement (guided filter, He et al. 2010). The rough
+    cut-out is snapped to real edges in the photo, so coily hair, afros,
+    locs, puffs and the folds of a head wrap keep their natural outline
+    instead of a blurry halo or a 'helmet' shape."""
+    h, w = alpha.shape
+    s = 1024 / max(h, w) if max(h, w) > 1024 else 1.0
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    g = (cv2.resize(g, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else g).astype(np.float32) / 255
+    p = cv2.resize(alpha, (g.shape[1], g.shape[0]), interpolation=cv2.INTER_AREA) if s < 1 else alpha
+    r = max(2, int(face.w * s * 0.04))
+    eps = 1e-3
+    mg, mp = _box(g, r), _box(p, r)
+    cov = _box(g * p, r) - mg * mp
+    var = _box(g * g, r) - mg * mg
+    a = cov / (var + eps)
+    b = mp - a * mg
+    q = _box(a, r) * g + _box(b, r)
+    q = np.clip(q, 0, 1)
+    if s < 1:
+        q = cv2.resize(q, (w, h), interpolation=cv2.INTER_LINEAR)
+    # Keep the solid interior solid and the far background clean.
+    q[alpha > 0.98] = 1.0
+    q[alpha < 0.02] = np.minimum(q[alpha < 0.02], 0.0)
+    band = (alpha > 0.02) & (alpha < 0.98)
+    band = cv2.dilate(band.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    out = alpha.copy()
+    out[band] = q[band]
+    return np.clip(out, 0, 1).astype(np.float32)
+
+
+def decontaminate(img: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Remove the old background's colour from semi-transparent edge pixels
+    (e.g. a yellow wall showing through hair), by pulling them toward the
+    colour of nearby solid foreground."""
+    solid = (alpha > 0.95).astype(np.float32)
+    k = (31, 31)
+    num = cv2.blur(img.astype(np.float32) * solid[..., None], k)
+    den = cv2.blur(solid, k)[..., None]
+    local_fg = np.where(den > 1e-3, num / np.maximum(den, 1e-3), img.astype(np.float32))
+    edge = ((alpha > 0.02) & (alpha < 0.95))[..., None]
+    mix = np.clip((1 - alpha)[..., None] * 0.8, 0, 0.8)
+    out = img.astype(np.float32) * (1 - mix) + local_fg * mix
+    return np.where(edge, out, img).astype(np.uint8)
+
+
+def replace_background(img: np.ndarray, alpha: np.ndarray, face: Face, hex_colour: str) -> np.ndarray:
+    """Clean plain background with natural edges, for ID photos."""
+    refined = refine_alpha(img, alpha, face)
+    return composite(decontaminate(img, refined), refined, solid(img.shape, hex_colour))
+
+
 def solid(shape, hex_colour: str) -> np.ndarray:
     bg = np.empty(shape, np.uint8)
     bg[:] = hex_to_bgr(hex_colour)

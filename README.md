@@ -65,7 +65,7 @@ These choices change what the app does:
 | Hair colour | Warns when light hair would disappear into a white background. |
 | Glasses | Fails the US check, which bans glasses unless you have a medical statement. |
 
-**Passport / visa tab.** Upload or take a selfie. The app finds your face (it also searches a contrast-boosted copy so faces in dim light are found), removes colour casts using the background only (never your skin), crops to the document's size, can replace the background, and runs checks: one face, head size, sharpness, exposure, even lighting, true skin tone, plain background, glasses, head covering, and what was edited. You can download the digital file (US files are kept under 240 kB) and a 4x6 print sheet.
+**Passport / visa tab.** Upload or take a selfie. The app finds your face (it also searches a contrast-boosted copy so faces in dim light are found), removes colour casts using the background only (never your skin), crops to the document's size, **automatically replaces the background with plain white** (or the off-white the rules allow when white would swallow light hair or very light skin), with edge refinement so coily hair, afros, locs and head wraps keep their natural outline, and runs checks: one face, head size, sharpness, exposure, even lighting, true skin tone, plain background, glasses, head covering, and what was edited. You can download the digital file (US files are kept under 240 kB) and a 4x6 print sheet.
 
 **Occasion portrait tab.**
 - *Studio edit of my real photo:* headshot, head and shoulders, half body or square, on grey, white, beige, charcoal, navy, sage, blush or a blurred version of your own background, in colour or black and white. These are real photos, so they look real.

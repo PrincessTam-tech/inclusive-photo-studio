@@ -122,12 +122,18 @@ def run_checks(*, original: np.ndarray, faces: list[Face], face: Face, spec: Pho
         out.append(("pass", "Head covering", f"{hw} is accepted for religious or medical reasons. Your full face "
                     "from chin to forehead must show, with no shadows on it."))
 
-    # Edits.
-    risky = background_replaced or abs(gamma - 1) > 0.15
-    out.append(("warn" if risky else "pass", "Edits applied",
-                ("; ".join(edits) or "Crop and resize only") + f". Rule: {spec.edits_rule}"
-                + (" A light background swap or exposure fix is usually fine, but to be safest, shoot against a "
-                   "plain light wall so no swap is needed." if risky else "")))
+    # Edits. A plain-background swap is what most at-home tools do and is
+    # normally accepted; changing how you look is not. Say both plainly.
+    big_exposure = abs(gamma - 1) > 0.15
+    note = ""
+    if background_replaced:
+        note += (" Only the background was replaced; your face, skin and hair are untouched. Authorities ban "
+                 "edits that change your appearance, so if an officer asks, this is a background change only. "
+                 "For the very safest photo, also stand in front of a plain light wall.")
+    if big_exposure:
+        note += " The brightness change was larger than usual: retaking in better light is safer."
+    out.append(("warn" if big_exposure else "pass", "Edits applied",
+                ("; ".join(edits) or "Crop and resize only") + f". Rule: {spec.edits_rule}" + note))
 
     out.append(("pass" if spec.verified else "warn", "Spec source",
                 f"Checked against the official page on {spec.verified}." if spec.verified

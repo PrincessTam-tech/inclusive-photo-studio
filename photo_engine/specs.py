@@ -15,9 +15,10 @@ class PhotoSpec:
     digital_px: tuple            # (width, height) for the digital file
     head_min: float              # chin-to-crown as fraction of photo height
     head_max: float
-    background: str              # hex colour used if the background is replaced
+    background: str              # hex colour used for the automatic background
     background_rule: str
     colour_only: bool = True
+    soft_background: str | None = None   # lighter-contrast alternative the rules allow
     max_kb: int | None = None
     glasses_allowed: bool = True
     edits_rule: str = "Do not alter your appearance. Cropping and resizing are fine."
@@ -33,7 +34,7 @@ SPECS = {
         name="US passport / US visa (2x2 in)",
         width_mm=51, height_mm=51, digital_px=(600, 600),
         head_min=0.50, head_max=0.69,
-        background="#ffffff", background_rule="Plain white or off-white",
+        background="#ffffff", background_rule="Plain white or off-white", soft_background="#f1f1ef",
         max_kb=240, glasses_allowed=False,
         edits_rule="Must not be digitally enhanced or altered to change your appearance in any way.",
         source="https://travel.state.gov/content/travel/en/us-visas/visa-information-resources/photos.html",
@@ -46,7 +47,7 @@ SPECS = {
         name="UK passport (35x45 mm)",
         width_mm=35, height_mm=45, digital_px=(600, 750),
         head_min=29 / 45, head_max=34 / 45,
-        background="#eeeeec", background_rule="Plain, light-coloured, in clear contrast to you",
+        background="#ffffff", background_rule="Plain, light-coloured, in clear contrast to you", soft_background="#e6e6e4",
         edits_rule="Must not be altered by computer software. Online applications crop the photo for you.",
         source="https://www.gov.uk/photos-for-passports/digital-photo-rules",
         verified="2026-12-15 (digital rules); printed head size not re-checked",
@@ -56,14 +57,14 @@ SPECS = {
         name="Schengen visa / EU ID (35x45 mm)",
         width_mm=35, height_mm=45, digital_px=(709, 945),
         head_min=32 / 45, head_max=36 / 45,
-        background="#f0f0f0", background_rule="Plain light grey, light blue or white (varies by country)",
+        background="#ffffff", background_rule="Plain light grey, light blue or white (varies by country)", soft_background="#e6e6e6",
         notes=["ICAO 9303 head size 32-36 mm", "Check the consulate's own page"],
     ),
     "Canada passport (50x70 mm)": PhotoSpec(
         name="Canada passport (50x70 mm)",
         width_mm=50, height_mm=70, digital_px=(500, 700),
         head_min=31 / 70, head_max=36 / 70,
-        background="#ffffff", background_rule="Plain white or light-coloured",
+        background="#ffffff", background_rule="Plain white or light-coloured", soft_background="#eeeeec",
         notes=["Printed photos need the studio stamp: home prints may be refused"],
     ),
     "India passport / visa (2x2 in)": PhotoSpec(
@@ -86,3 +87,15 @@ SPECS = {
         background="#ffffff", background_rule="Plain white",
     ),
 }
+
+
+def choose_background(spec: PhotoSpec, profile: dict) -> tuple[str, str]:
+    """White by default. Switch to the rules' lighter-contrast option when
+    white would swallow the outline of light hair or very light skin."""
+    from .attributes import LIGHT_HAIR
+    light_hair = profile.get("hair_colour", "").startswith(LIGHT_HAIR) and profile.get("headwear", "None") == "None"
+    very_light_skin = profile.get("skin_tone", "").startswith(("MST 1 ", "MST 1(", "MST 2"))
+    if spec.soft_background and (light_hair or very_light_skin):
+        why = "light hair" if light_hair else "very light skin"
+        return spec.soft_background, f"off-white, so your {why} stands out (allowed by these rules)"
+    return spec.background, "white"

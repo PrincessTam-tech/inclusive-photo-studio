@@ -14,7 +14,7 @@ from photo_engine import engine as E
 from photo_engine import portraits as P
 from photo_engine import session as S
 from photo_engine.checks import run_checks
-from photo_engine.specs import SPECS
+from photo_engine.specs import SPECS, choose_background
 
 st.set_page_config(page_title="At-home photo studio", page_icon="📷", layout="wide")
 
@@ -127,8 +127,12 @@ def id_tab(profile):
 
     c1, c2 = st.columns(2)
     with c1:
-        bg_mode = st.radio("Background", ["Keep mine (safest if it's a plain light wall)",
-                                          f"Replace with {spec.background_rule.split(',')[0].lower()}"], key=S.key("Background"))
+        bg_hex, bg_why = choose_background(spec, profile)
+        auto_bg = st.checkbox("Automatic plain background", value=True, key=S.key("auto_bg"),
+                              help="Replaces whatever is behind you with a clean background that meets the "
+                                   "rules. Untick only if you shot against a plain light wall.")
+        if auto_bg:
+            st.caption(f"Background: {bg_why}.")
         correct_tone = st.checkbox("Match exposure to my chosen skin tone", value=True,
                                    help="Brightens or darkens the whole photo slightly so your face reads as "
                                         "the tone you chose, not lighter or darker. Hue is never changed.", key=S.key("Match exposure to my chosen skin tone"))
@@ -156,11 +160,11 @@ def id_tab(profile):
     head_top, how = E.estimate_head_top(face, profile, alpha)
     head_top -= hair_adj * face.h
 
-    replaced = bg_mode.startswith("Replace")
+    replaced = auto_bg
     if replaced:
-        work = E.composite(work, alpha, E.solid(work.shape, spec.background))
+        work = E.replace_background(work, alpha, face, bg_hex)
         edits.append("background replaced")
-    photo, frac, padded, scale = E.crop_to_spec(work, face, head_top, spec, spec.background, size_adj, (x_adj, 0))
+    photo, frac, padded, scale = E.crop_to_spec(work, face, head_top, spec, bg_hex if replaced else spec.background, size_adj, (x_adj, 0))
 
     checks = run_checks(original=img, faces=faces, face=face, spec=spec, profile=profile, photo=photo,
                         head_fraction=frac, padded=padded, scale=scale, edits=edits,

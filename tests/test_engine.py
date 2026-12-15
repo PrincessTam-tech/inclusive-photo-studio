@@ -87,3 +87,23 @@ def test_openai_provider_call_shape(img, monkeypatch):
     monkeypatch.setattr(openai, "OpenAI", lambda api_key: types.SimpleNamespace(images=FakeImages()))
     out = P.generate("p", E.jpeg_bytes(img), "OpenAI GPT Image 2.6", "k", "4:5", 2)
     assert out == [b"img", b"img"] and seen["input_fidelity"] == "high"
+
+
+def test_auto_background_white_by_default_soft_for_light_hair():
+    from photo_engine.specs import choose_background
+    us = SPECS["US passport / US visa (2x2 in)"]
+    dark = dict(PROFILE, hair_colour="Jet black", skin_tone="MST 9")
+    assert choose_background(us, dark)[0] == "#ffffff"
+    assert choose_background(us, dict(dark, hair_colour="Platinum / ash blonde"))[0] != "#ffffff"
+    strict = SPECS["India passport / visa (2x2 in)"]   # plain white only
+    assert choose_background(strict, dict(dark, hair_colour="Platinum / ash blonde"))[0] == "#ffffff"
+
+
+def test_replace_background_gives_clean_plain_corners(img):
+    face = E.detect_faces(img)[0]
+    alpha = E.person_mask(img, face, face.y - A.head_top_offset(PROFILE) * face.h)
+    out = E.replace_background(img, alpha, face, "#ffffff")
+    corner = out[:20, :20].reshape(-1, 3)
+    assert corner.min() >= 250
+    core = (slice(face.y + face.h // 3, face.y + face.h // 2), slice(face.x + face.w // 3, face.x + face.w // 2))
+    assert np.array_equal(out[core], img[core])  # face pixels untouched
